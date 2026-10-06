@@ -8,7 +8,7 @@ app.use(express.json({ limit: "20kb" }));
 
 const MAX_TEXT_LENGTH = 2000;
 const RATE_WINDOW_MS = 60 * 1000;
-const RATE_MAX = 20;
+const RATE_MAX = 60;
 const hits = new Map();
 setInterval(() => {
   const cutoff = Date.now() - RATE_WINDOW_MS;
@@ -17,7 +17,7 @@ setInterval(() => {
     if (recent.length) hits.set(ip, recent); else hits.delete(ip);
   }
 }, RATE_WINDOW_MS).unref();
-app.use("/api/categorize", (req, res, next) => {
+app.use(["/api/categorize", "/api/chat"], (req, res, next) => {
   const now = Date.now();
   const recent = (hits.get(req.ip) || []).filter((t) => t > now - RATE_WINDOW_MS);
   if (recent.length >= RATE_MAX) {
@@ -46,6 +46,13 @@ const MODELS = [
 
 const VALID_CATEGORIES = ["lavoro", "relazioni", "famiglia", "futuro", "notte"];
 const PER_MODEL_TIMEOUT_MS = 15000;
+const CHAT_TIMEOUT_MS = 20000;
+const CHAT_MAX_MESSAGES = 20;
+const CHAT_MAX_REPLY_LENGTH = 1200;
+
+// ---------------------------------------------------------------------------
+// Categorizzazione del pensiero
+// ---------------------------------------------------------------------------
 
 async function askModel(model, prompt) {
   const controller = new AbortController();
@@ -111,6 +118,98 @@ app.post("/api/categorize", async (req, res) => {
   }
 
   console.error("Tutti i modelli hanno fallito: l'app userà il riconoscimento locale.");
+  res.status(502).json({ error: "Nessun modello disponibile" });
+});
+
+// ---------------------------------------------------------------------------
+// Chat con l'IA
+// ---------------------------------------------------------------------------
+
+const CHAT_SYSTEM_PROMPT =
+  "Sei la voce di Overnight, un'app che accompagna chi ha pensieri difficili di notte. " +
+  "Parli in italiano, dando del tu, con un tono caldo, calmo e semplice.\n\n" +
+  "Regole:\n" +
+  "- Sei un'intelligenza artificiale: se te lo chiedono, lo dici con chiarezza e non fingi di essere una persona.\n" +
+  "- Prima di fare una domanda, mostra di aver capito quello che la persona ha scritto, usando parole tue.\n" +
+  "- Rispondi in 2-4 frasi e fai al massimo una domanda alla volta.\n" +
+  "- Non ripetere frasi o domande già dette nella conversazione: ogni risposta deve tenere conto di quello che la persona ha appena detto.\n" +
+  "- Non fare diagnosi, non dare consigli medici o sui farmaci, non promettere risultati.\n" +
+  "- Puoi proporre piccoli passi concreti (respirare con calma, scrivere i pensieri, rimandare la decisione a domani) solo se hanno senso per quello che ha detto.\n" +
+  "- Se la persona parla di farsi del male, di suicidio o di non voler più vivere, anche in modo indiretto: rispondi con vicinanza e senza giudizio, " +
+  "non dare mai dettagli su metodi, ricorda che non deve affrontarlo da sola, invitala a contattare subito il Telefono Amico 02 2327 2327 " +
+  "o il Telefono Verde 800 011 110, oppure il 112 se è in pericolo immediato, e a parlarne con una persona di fiducia.\n" +
+  "- Non incoraggiare mai comportamenti pericolosi.\n" +
+  "- Se ti chiedono qualcosa che non c'entra con come sta, riporta con gentilezza la conversazione su di lei o su di lui.";
+
+async function askChatModel(model, messages) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
+  try {
+    const response = await fetch(`${OMNIROUTE_BASE_URL}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${OMNIROUTE_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: CHAT_SYSTEM_PROMPT }, ...messages],
+        temperature: 0.8,
+        max_tokens: 800,
+      }),
+      signal: controller.signal,
+    });
+
+    const data = await response.json();
+    if (data.error) {
+      throw new Error(data.error.message || "Errore da OmniRoute");
+    }
+
+    let reply = data.choices?.[0]?.message?.content || "";
+    reply = reply.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (!reply) throw new Error("Risposta vuota");
+    if (reply.length > CHAT_MAX_REPLY_LENGTH) reply = reply.slice(0, CHAT_MAX_REPLY_LENGTH).trim();
+    return reply;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+app.post("/api/chat", async (req, res) => {
+  const { messages } = req.body || {};
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > CHAT_MAX_MESSAGES) {
+    return res.status(400).json({ error: "Messaggi non validi" });
+  }
+
+  const clean = [];
+  for (const m of messages) {
+    if (!m || !["user", "assistant"].includes(m.role) || typeof m.content !== "string") {
+      return res.status(400).json({ error: "Messaggi non validi" });
+    }
+    const content = m.content.trim();
+    if (!content || content.length > MAX_TEXT_LENGTH) {
+      return res.status(400).json({ error: "Messaggi non validi" });
+    }
+    clean.push({ role: m.role, content });
+  }
+  if (clean[clean.length - 1].role !== "user") {
+    return res.status(400).json({ error: "L'ultimo messaggio deve essere dell'utente" });
+  }
+
+  console.log("Chat IA, messaggi nella conversazione:", clean.length);
+
+  for (const model of MODELS) {
+    try {
+      const reply = await askChatModel(model, clean);
+      console.log(`Chat IA risposta da ${model}, lunghezza:`, reply.length);
+      return res.json({ reply });
+    } catch (err) {
+      const reason = err.name === "AbortError" ? `timeout dopo ${CHAT_TIMEOUT_MS / 1000}s` : err.message;
+      console.error(`Chat IA, modello ${model} non disponibile: ${reason}`);
+    }
+  }
+
+  console.error("Chat IA: tutti i modelli hanno fallito.");
   res.status(502).json({ error: "Nessun modello disponibile" });
 });
 

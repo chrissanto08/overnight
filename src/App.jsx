@@ -7,7 +7,7 @@ import AuthScreen from "./components/AuthScreen";
 import { supabase } from "./lib/supabase";
 import { CATEGORIES, categorizeLocally } from "./data/categories";
 import { containsCrisisSignal } from "./data/crisisSignals";
-import { categorizeThoughts } from "./lib/api";
+import { categorizeThoughts, chatWithAI } from "./lib/api";
 import { loadGroupMessages, sendGroupMessage, subscribeToGroup, reportMessage } from "./lib/groupChat";
 import {
   findOrQueue,
@@ -429,12 +429,35 @@ export default function App() {
 
     if (choice === "ia" || choice === "ia_fallback") {
       setDraft("");
-      setMessages((m) => [...m, { from: "me", text }]);
-      setTimeout(() => {
-        const reply =
-          "Ha senso che questo pensiero torni proprio la notte, quando tutto si fa pi\u00f9 silenzioso e pi\u00f9 grande. Cosa ti spaventa di pi\u00f9, se dovessi dirlo in una frase?";
-        setMessages((m) => [...m, { from: "them", text: reply }]);
-      }, 1200);
+      const history = [...messages, { from: "me", text }];
+      setMessages(history);
+
+      const convo = [
+        ...(thoughts.trim()
+          ? [{ role: "user", content: "Prima di iniziare ho scritto questo: " + thoughts.trim().slice(0, 1500) }]
+          : []),
+        ...history
+          .filter((m) => m.from === "me" || m.from === "them")
+          .map((m) => ({ role: m.from === "me" ? "user" : "assistant", content: m.text })),
+      ].slice(-16);
+      while (convo.length && convo[0].role === "assistant") convo.shift();
+
+      sendingRef.current = true;
+      chatWithAI(convo)
+        .then((reply) => setMessages((m) => [...m, { from: "them", text: reply }]))
+        .catch((err) => {
+          console.error("Errore nella chat con l'IA:", err);
+          setMessages((m) => [
+            ...m,
+            {
+              from: "them",
+              text: "Scusa, in questo momento non riesco a risponderti. Ci sono ancora: riprova tra un attimo, oppure scegli un gruppo o una persona.",
+            },
+          ]);
+        })
+        .finally(() => {
+          sendingRef.current = false;
+        });
       return;
     }
 
