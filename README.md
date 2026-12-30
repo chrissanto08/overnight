@@ -61,12 +61,22 @@ Questo apre il progetto in Xcode / Android Studio, da dove si compila e si pubbl
 ## Cosa manca ancora per una versione reale (non solo prototipo)
 
 Questa base copre l'interfaccia e mostra come collegarla in modo sicuro a Claude per la categorizzazione. Mancano ancora, e sono il prossimo pezzo da costruire:
+## Stato del progetto
 
-- **Account utenti** — anche solo un nickname anonimo, serve un sistema di login
-- **Matching reale** — sapere chi è online ora, in quale categoria, e metterlo in contatto — serve un database e una connessione in tempo reale (es. WebSocket)
-- **Chat persistente** — salvare i messaggi (gruppi, 1 a 1, amicizie) in un database, non solo in memoria come ora
-- **Moderazione** — sistema per segnalare contenuti, e gestione più seria dei segnali di crisi (oggi il rilevamento è solo un primo livello, va affiancato da una revisione umana per i casi più delicati)
-- **Notifiche push** — per avvisare quando si libera una persona compatibile, o arriva un messaggio da un amico
+In test con poche persone fidate, non ancora pubblicato.
+
+Funziona già:
+- Account con email e password
+- Matching 1 a 1 con coda e passaggio all'IA
+- Gruppi, chat private e amicizie (Supabase)
+- Segnalazione messaggi e blocco utenti
+- Rilevamento delle crisi con numeri di aiuto
+- Notifiche push
+
+Da fare:
+- Revisione umana dei casi di crisi più delicati
+- Pubblicazione online
+- App mobile con Capacitor
 
 ## Nota sulla sicurezza dei contenuti sensibili
 
