@@ -28,20 +28,24 @@ npm run dev
 
 Si apre su `http://localhost:5173`.
 
-## Far partire il server di esempio
+## Far partire il server
 
-Il server è quello che parla con Claude per la categorizzazione — la chiave API non deve MAI stare nel codice del client (né web né mobile), altrimenti chiunque può rubarla ispezionando l'app.
+Il server usa OmniRoute (gateway IA locale) per la categorizzazione e la chat con l'IA. Le chiavi non vanno MAI nel codice del client né nel repository.
 
-```bash
+```
 cd server
-npm install express cors
-ANTHROPIC_API_KEY=la-tua-chiave node index.js
+npm install
 ```
 
-Poi, per collegare l'app web a questo server, crea un file `.env` nella root con:
+Prima di avviarlo, imposta queste variabili d'ambiente:
 
 ```
-VITE_API_BASE=http://localhost:8787
+OMNIROUTE_API_KEY
+OMNIROUTE_MODELS
+SUPABASE_SERVICE_ROLE_KEY
+VAPID_PUBLIC_KEY
+VAPID_PRIVATE_KEY
+VAPID_SUBJECT
 ```
 
 ## Generare l'app mobile (iOS/Android)
