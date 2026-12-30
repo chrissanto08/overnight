@@ -1,87 +1,53 @@
 # Overnight
 
-App di supporto per chi rimugina di notte. Un codice solo per web (browser) e app mobile vera (iOS/Android), grazie a Capacitor.
+App per chi rimugina di notte, accessibile dalle 21:00 alle 06:00. Scrivi un pensiero e puoi parlare 1 a 1, in un gruppo tematico o con un'IA.
 
-## Struttura del progetto
+**Overnight non è un servizio medico né di emergenza.** Se sei in pericolo chiama il 112. Telefono Amico: 02 2327 2327.
+
+## Stato
+In test con poche persone fidate.
+
+Funziona: account, matching, gruppi, chat private, amicizie, chat con l'IA, segnalazioni e blocco, rilevamento delle crisi, notifiche push.
+
+Da fare: revisione umana dei casi delicati, pubblicazione online, app mobile.
+
+## Tecnologie
+React, Vite, Tailwind, Node, Express, Supabase, OmniRoute.
+
+## Avvio in locale
+Servono Node.js, un progetto Supabase (lo schema del database non è ancora documentato qui) e OmniRoute in esecuzione su `localhost:20128`.
 
 ```
-overnight-app/
-├── src/
-│   ├── App.jsx              → tutti i flussi dell'app (ingresso, scrittura, match, chat, amici)
-│   ├── components/          → pezzi di interfaccia riutilizzabili
-│   ├── data/
-│   │   ├── categories.js    → temi dei pensieri + categorizzazione locale di riserva
-│   │   └── crisisSignals.js → rete di sicurezza per pensieri sensibili + numeri di aiuto
-│   └── lib/api.js           → comunica col backend (mai con Claude direttamente)
-├── server/
-│   └── index.js             → esempio minimo di backend che chiama Claude in modo sicuro
-├── capacitor.config.json    → configurazione per generare le app iOS/Android
-└── index.html
-```
-
-## Far partire l'app web in locale
-
-```bash
 npm install
 npm run dev
 ```
 
-Si apre su `http://localhost:5173`.
+L'app si apre su `http://localhost:5173`.
 
-## Far partire il server
+## Server
+Imposta le variabili d'ambiente:
 
-Il server usa OmniRoute (gateway IA locale) per la categorizzazione e la chat con l'IA. Le chiavi non vanno MAI nel codice del client né nel repository.
+- `OMNIROUTE_API_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+- Facoltative: `OMNIROUTE_BASE_URL`, `OMNIROUTE_MODEL`, `OMNIROUTE_MODELS`, `PORT` (default 8787)
+
+Poi, in un secondo terminale:
 
 ```
-cd server
-npm install
+node server/index.js
 ```
 
-Prima di avviarlo, imposta queste variabili d'ambiente:
+Nel file `.env` principale:
 
 ```
-OMNIROUTE_API_KEY
-OMNIROUTE_MODELS
-SUPABASE_SERVICE_ROLE_KEY
-VAPID_PUBLIC_KEY
-VAPID_PRIVATE_KEY
-VAPID_SUBJECT
+VITE_API_BASE=http://localhost:8787
 ```
 
-## Generare l'app mobile (iOS/Android)
+Non caricare mai chiavi nel repository.
 
-Quando l'app web è pronta:
+## App mobile
+Capacitor è nelle dipendenze ma non è ancora configurato.
 
-```bash
-npm run build
-npx cap add ios
-npx cap add android
-npm run cap:sync
-npx cap open ios      # oppure: npx cap open android
-```
-
-Questo apre il progetto in Xcode / Android Studio, da dove si compila e si pubblica sugli store.
-
-## Cosa manca ancora per una versione reale (non solo prototipo)
-
-Questa base copre l'interfaccia e mostra come collegarla in modo sicuro a Claude per la categorizzazione. Mancano ancora, e sono il prossimo pezzo da costruire:
-## Stato del progetto
-
-In test con poche persone fidate, non ancora pubblicato.
-
-Funziona già:
-- Account con email e password
-- Matching 1 a 1 con coda e passaggio all'IA
-- Gruppi, chat private e amicizie (Supabase)
-- Segnalazione messaggi e blocco utenti
-- Rilevamento delle crisi con numeri di aiuto
-- Notifiche push
-
-Da fare:
-- Revisione umana dei casi di crisi più delicati
-- Pubblicazione online
-- App mobile con Capacitor
-
-## Nota sulla sicurezza dei contenuti sensibili
-
-Il rilevamento di pensieri di crisi (in `src/data/crisisSignals.js`) è un primo livello di attenzione, non un sistema clinico. Prima di un lancio reale, va rivisto con qualcuno competente in salute mentale, e i numeri di aiuto vanno tenuti aggiornati.
+## Licenza
+MIT
