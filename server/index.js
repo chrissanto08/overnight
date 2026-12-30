@@ -77,7 +77,6 @@ async function askModel(model, prompt) {
     }
 
     const raw = data.choices?.[0]?.message?.content || "";
-    console.log(`[${model}] risposta grezza:`, raw);
     const match = raw.match(/\{[\s\S]*\}/);
     if (!match) throw new Error("Risposta senza JSON");
     const parsed = JSON.parse(match[0]);
